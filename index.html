@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0b0e1f">
+<title>HORA — Planetary Hours Clock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0e1f; --bg2:#11152e; --panel:#161b38; --panel2:#1c2247;
+    --line:#2a3163; --ink:#eae6f5; --muted:#9aa0c8; --faint:#6c719c;
+    --gold:#e6b422; --day-tint:rgba(230,180,34,.06); --night-tint:rgba(120,140,220,.05);
+    --sun:#e6b422; --moon:#aeb9cc; --mercury:#4fb3bf; --venus:#5cb270;
+    --mars:#d2483a; --jupiter:#6e7fe0; --saturn:#8a8f9c;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(1200px 600px at 80% -10%, #1a1f44 0%, transparent 55%),
+      radial-gradient(900px 500px at 0% 10%, #141833 0%, transparent 50%),
+      var(--bg);
+    color:var(--ink);
+    font-family:"EB Garamond","Iowan Old Style",Georgia,serif;
+    -webkit-font-smoothing:antialiased; line-height:1.4;
+    padding-bottom:48px;
+  }
+  .wrap{max-width:560px;margin:0 auto;padding:0 12px}
+
+  /* sticky status bar */
+  .statusbar{
+    position:sticky;top:0;z-index:40;
+    background:linear-gradient(180deg,#0b0e1fcc,#0b0e1fee);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+    padding:8px 12px;display:flex;align-items:center;gap:10px;
+    font-size:14px;color:var(--muted);
+  }
+  .statusbar .sb-sym{font-size:20px;line-height:1}
+  .statusbar b{color:var(--ink);font-weight:500}
+  .statusbar .sb-count{margin-left:auto;font-variant-numeric:tabular-nums;color:var(--faint);font-size:13px}
+
+  header.top{padding:18px 0 6px;text-align:center;position:relative}
+  .langbtn{position:absolute;top:8px;right:6px;z-index:5;
+    background:rgba(28,34,71,.6);border:1px solid var(--line);border-radius:999px;
+    font-size:17px;line-height:1;padding:5px 9px;cursor:pointer;color:var(--ink)}
+  .langbtn:active{background:var(--panel2)}
+  .hourlen{margin-top:9px;padding-top:8px;border-top:1px solid rgba(255,255,255,.08);
+    font-size:12.5px;color:var(--faint);display:flex;justify-content:center;gap:14px;flex-wrap:wrap}
+  .hourlen b{color:#cdd6f5;font-weight:600}
+  .hourlen .d{color:#ffd98a}.hourlen .n{color:#b6c2ff}
+  /* notifications */
+  .notifwrap{padding:2px 2px 4px}
+  .notifintro{font-size:12.5px;color:var(--faint);line-height:1.45;margin-bottom:10px}
+  .notifperm{display:flex;gap:8px;flex-wrap:wrap}
+  .iosnote{font-size:11px;color:var(--faint);margin-top:10px;opacity:.8}
+  .notiflist{margin-top:12px;display:flex;flex-direction:column;gap:2px}
+  .nrow{display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px;
+    padding:7px 6px;border-radius:8px}
+  .nrow:nth-child(odd){background:rgba(255,255,255,.025)}
+  .nrow.evt-row{background:rgba(120,140,230,.07)}
+  .nname{display:flex;align-items:center;gap:7px;font-size:13.5px;min-width:0}
+  .nname input{width:17px;height:17px;accent-color:var(--gold);flex:none}
+  .nname .ic{width:15px;height:15px;flex:none;display:inline-flex}
+  .nname .ic svg{width:100%;height:100%}
+  .npre{font-size:12px;padding:3px 4px;background:var(--panel2);color:var(--ink);
+    border:1px solid var(--line);border-radius:6px}
+  .nnight{font-size:11.5px;color:var(--faint);display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+  .nnight input{width:15px;height:15px;accent-color:var(--gold)}
+  .nnight.empty{visibility:hidden}
+  .nrow.off .npre,.nrow.off .nnight{opacity:.4}
+  h1{
+    font-family:"Cinzel",serif;font-weight:600;letter-spacing:.14em;
+    font-size:19px;margin:0;color:var(--ink);
+  }
+  h1 .star{color:var(--gold)}
+  .loc-line{margin-top:4px;font-size:13px;color:var(--muted)}
+  .loc-line button{
+    background:none;border:none;color:var(--gold);font:inherit;font-size:13px;
+    cursor:pointer;text-decoration:underline dotted;padding:0 0 0 4px;
+  }
+
+  /* NOW card */
+  .now{
+    margin:14px 0;border:1px solid var(--line);border-radius:16px;
+    background:linear-gradient(160deg,var(--panel),var(--bg2));
+    padding:16px;position:relative;overflow:hidden;
+  }
+  .now::before{content:"";position:absolute;inset:0;
+    background:radial-gradient(120px 120px at 85% 20%, var(--accent,#e6b42233), transparent 70%);
+    pointer-events:none}
+  .now .ey{font-family:"Cinzel",serif;font-size:11px;letter-spacing:.22em;color:var(--faint)}
+  .now .when{font-size:16px;color:var(--ink);margin-top:2px}
+  .now .when .clock{color:var(--muted);font-variant-numeric:tabular-nums}
+  .now-main{display:flex;align-items:center;gap:14px;margin-top:10px}
+  .now-glyph{
+    width:60px;height:60px;flex:0 0 auto;border-radius:50%;
+    display:grid;place-items:center;font-size:34px;line-height:1;
+    border:2px solid var(--accent,#e6b422);
+    color:var(--accent,#e6b422);
+    box-shadow:0 0 24px -4px var(--accent,#e6b422);
+    background:#0c0f22;
+  }
+  .now-txt .pl{font-family:"Cinzel",serif;font-size:22px;letter-spacing:.06em;color:var(--accent,#e6b422)}
+  .now-txt .hr{font-size:15px;color:var(--ink)}
+  .now-txt .rng{font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+  .now .next{margin-top:10px;font-size:13px;color:var(--faint)}
+  .now .next b{color:var(--muted);font-weight:500;font-variant-numeric:tabular-nums}
+
+  /* week nav */
+  .weeknav{
+    display:flex;align-items:center;gap:8px;margin:6px 0 8px;
+  }
+  .weeknav .lbl{flex:1;text-align:center;font-family:"Cinzel",serif;font-size:13px;
+    letter-spacing:.05em;color:var(--ink)}
+  .weeknav button{
+    width:40px;height:36px;border-radius:10px;border:1px solid var(--line);
+    background:var(--panel);color:var(--ink);font-size:18px;cursor:pointer;
+  }
+  .weeknav button:active{background:var(--panel2)}
+  .today-btn{margin:0 auto 12px;display:block;background:none;border:1px solid var(--gold);
+    color:var(--gold);font:inherit;font-size:13px;padding:5px 16px;border-radius:999px;cursor:pointer}
+  .today-btn[hidden]{display:none}
+
+  /* GRID */
+  .gridwrap{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg2)}
+  .grid{display:grid;grid-template-columns:60px repeat(7,1fr);width:100%}
+  .gh{
+    background:#161c3c;
+    border-bottom:2px solid #2c3470;
+    padding:6px 1px 7px;text-align:center;
+  }
+  .gh .dn{font-family:"Cinzel",serif;font-size:11px;letter-spacing:.04em;color:var(--ink)}
+  .gh .dd{font-size:11px;color:#b9c0e6;font-variant-numeric:tabular-nums}
+  .gh .ss{font-size:11px;color:#aab2d8;line-height:1.32;margin-top:2px;font-variant-numeric:tabular-nums}
+  .gh .ss .up,.gh .ss .dw{display:block}
+  .gh .ss .up{color:#ffce85}.gh .ss .dw{color:#a3b1f0}
+  .gh.corner{background:#10142c;font-size:10px;color:var(--faint);
+    display:flex;flex-direction:column;justify-content:center;align-items:center;line-height:1.2}
+  .gh.corner span{font-size:9px;color:#99a1c8}
+  .gh.today{background:#1a2046}
+  .gh.dst{box-shadow:inset 0 0 0 2px #e6b42288,0 0 14px -4px #e6b422;background:#241d09}
+  .gh.dst .dn{color:#f0c24a}
+  .cell.dstcol{background:rgba(230,180,34,.05)}
+
+  .rl{
+    display:flex;flex-direction:column;justify-content:center;align-items:center;
+    line-height:1.12;color:var(--faint);padding:0 2px;position:relative;
+    border-right:1px solid var(--line);border-bottom:1px solid #1f2547;
+    font-variant-numeric:tabular-nums;
+  }
+  .rl .a{font-size:12px;color:#cdd2ee;font-weight:600}
+  .rl .b{font-size:11px;color:#9aa3cf}
+  .rl.d{background:#2a3568}.rl.d .a{color:#ffe39a}
+  .rl.n{background:#0b0f24}.rl.n .a{color:#c2cbf2}
+  .rl .evt{position:absolute;left:1px;top:50%;transform:translateY(-50%);width:13px;height:13px;line-height:0;pointer-events:none}
+  .rl .evt svg{width:100%;height:100%;display:block}
+  .cell{
+    min-height:30px;display:grid;place-items:center;
+    border-bottom:1px solid #232a55;border-right:1px solid #1b2042;
+    line-height:1;cursor:pointer;position:relative;transition:background .12s;
+  }
+  .sym{font-family:"Noto Sans Symbols 2","Segoe UI Symbol","Apple Symbols",sans-serif;
+    font-size:1em;line-height:1;display:inline-flex;align-items:center;justify-content:center;
+    -webkit-text-stroke:.045em currentColor}
+  .sym.big{font-size:1.14em}
+  .jupsvg{height:.82em;width:auto;display:block}
+  .cell{font-size:23px}
+  .cell .gl{display:flex;align-items:center;justify-content:center}
+  .now-glyph{font-size:34px}
+  .sb-sym{display:inline-flex;align-items:center;font-size:20px}
+  .detail .dg{display:inline-flex;align-items:center;font-size:25px}
+  .legend .lg{display:inline-flex;align-items:center;justify-content:center;font-size:21px}
+  .cell.day{background:#323e78}
+  .cell.night{background:#0b0f24}
+  .cell.todaycol{box-shadow:inset 0 0 0 100px rgba(110,127,224,.05)}
+  .cell:active{background:#222a55}
+  /* контур върху целия текущ ред — тънки линии, без да разширява реда */
+  .cell.nowrow{box-shadow:inset 0 2px 0 var(--rc,#e6b422),inset 0 -2px 0 var(--rc,#e6b422)}
+  .rl.nowrow{box-shadow:inset 0 2px 0 var(--rc,#e6b422),inset 0 -2px 0 var(--rc,#e6b422),inset 2px 0 0 var(--rc,#e6b422)}
+  .cell.nowrow.lastcol{box-shadow:inset 0 2px 0 var(--rc,#e6b422),inset 0 -2px 0 var(--rc,#e6b422),inset -2px 0 0 var(--rc,#e6b422)}
+  .cell.now{z-index:6}
+  .cell.sel{box-shadow:inset 0 0 0 2px #ffffff80;z-index:7}
+  .daysep,.nightsep{grid-column:1 / -1;text-align:center;padding:6px 0;
+    font-family:system-ui,"Segoe UI",Arial,sans-serif;font-weight:800;font-size:13px;
+    letter-spacing:.34em;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .daysep{background:#33407a;color:#ffd98a}
+  .nightsep{background:#0a0e22;color:#b6c2ff}
+
+  /* detail */
+  .detail{
+    margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel);
+    padding:11px 14px;min-height:54px;
+  }
+  .detail .dh{font-size:13px;color:var(--muted)}
+  .detail .db{display:flex;align-items:center;gap:10px;margin-top:3px}
+  .detail .dg{font-size:24px;line-height:1}
+  .detail .dt{font-size:15px;color:var(--ink)}
+  .detail .dt small{display:block;color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+
+  /* legend */
+  details.box{margin:12px 0;border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+  .dstnote{margin:10px 0;border:1px solid #6a571a;background:#211b08;border-radius:12px;
+    padding:10px 14px;font-size:13px;color:#e9cf86;line-height:1.45}
+  .dstnote[hidden]{display:none}
+  .dstnote b{color:#f4dd97}
+  details.box>summary{padding:11px 14px;cursor:pointer;font-family:"Cinzel",serif;font-size:13px;
+    letter-spacing:.06em;color:var(--ink);list-style:none}
+  details.box>summary::-webkit-details-marker{display:none}
+  details.box>summary::after{content:"+";float:right;color:var(--faint)}
+  details.box[open]>summary::after{content:"–"}
+  .legend{padding:4px 14px 14px;display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+  .legend div{display:flex;align-items:center;gap:8px;font-size:14px}
+  .legend .lg{font-size:18px;width:22px;text-align:center}
+  .boxbody{padding:4px 14px 16px;color:var(--muted);font-size:14px}
+  .boxbody p{margin:8px 0}
+
+  /* settings */
+  .setrow{padding:6px 14px 14px}
+  .setrow label{display:block;font-size:13px;color:var(--muted);margin:8px 0 3px}
+  .setrow input,.setrow select{
+    width:100%;padding:9px 10px;border-radius:9px;border:1px solid var(--line);
+    background:#0d1126;color:var(--ink);font:inherit;font-size:15px;
+  }
+  .twocol{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .setrow .btnrow{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .setrow button{
+    flex:1;min-width:120px;padding:10px;border-radius:10px;border:1px solid var(--gold);
+    background:var(--gold);color:#1a1404;font:inherit;font-weight:600;font-size:14px;cursor:pointer;
+  }
+  .setrow button.ghost{background:none;color:var(--gold)}
+  .msg{font-size:13px;margin-top:10px;color:var(--muted)}
+  .msg.err{color:#e89b8e}
+
+  .foot{text-align:center;color:var(--faint);font-size:12px;margin:18px 0 6px;padding:0 8px;line-height:1.5}
+
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);
+    max-width:88%;background:#1c2247;border:1px solid var(--line);color:var(--ink);
+    padding:11px 16px;border-radius:12px;font-size:14px;z-index:100;
+    box-shadow:0 10px 34px -8px #000;line-height:1.45;text-align:center}
+  .toast[hidden]{display:none}
+  .toast.err{border-color:#7a4a3e;background:#2a1c18;color:#f3c8ba}
+
+  @media (max-width:380px){
+    .cell{min-height:27px;font-size:20px}
+    .grid{grid-template-columns:52px repeat(7,1fr)}
+    .now-glyph{width:52px;height:52px;font-size:30px}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+  :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+</style>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HORA">
+</head>
+<body>
+<div id="toast" class="toast" hidden></div>
+<div class="statusbar">
+  <span class="sb-sym" id="sbSym">·</span>
+  <span id="sbText">Зареждане…</span>
+  <span class="sb-count" id="sbCount"></span>
+</div>
+
+<div class="wrap">
+  <header class="top">
+    <button id="langBtn" class="langbtn" aria-label="Език / Language">🇧🇬</button>
+    <h1><span class="star">☆</span> HORA <span class="star">☆</span></h1>
+    <div data-i18n="subtitle" style="font-size:12px;letter-spacing:.14em;color:var(--faint);margin-top:3px">Планетарен Часовник</div>
+    <div class="loc-line"><span id="locName">София</span> · <span id="locCoord">42.70, 23.32</span>
+      <button id="gpsBtn" data-i18n="refresh">обнови</button></div>
+  </header>
+
+  <section class="now" id="nowCard">
+    <div class="ey" data-i18n="now">СЕГА</div>
+    <div class="when"><span id="nowDay">—</span> · <span class="clock" id="nowClock">--:--:--</span></div>
+    <div class="now-main">
+      <div class="now-glyph gl" id="nowGlyph">·</div>
+      <div class="now-txt">
+        <div class="pl" id="nowPlanet">—</div>
+        <div class="hr" id="nowHour">—</div>
+        <div class="rng" id="nowRange">—</div>
+      </div>
+    </div>
+    <div class="next"><span data-i18n="timeleft">До края на този час остават:</span> <b id="nowNext">--:--</b></div>
+    <div class="hourlen" id="hourLen"></div>
+  </section>
+
+  <div class="weeknav">
+    <button id="prevW" aria-label="Предишна седмица">‹</button>
+    <div class="lbl" id="weekLbl">—</div>
+    <button id="nextW" aria-label="Следваща седмица">›</button>
+  </div>
+  <button class="today-btn" id="todayBtn" data-i18n="thisweek" hidden>↩ Текуща седмица</button>
+
+  <div class="gridwrap">
+    <div class="grid" id="grid"></div>
+  </div>
+  <div class="dstnote" id="dstNote" hidden></div>
+
+  <section class="detail" id="detail">
+    <div class="dh" data-i18n="tapcell">Докосни клетка за час и управител</div>
+    <div class="db" style="display:none"></div>
+  </section>
+
+  <details class="box"><summary data-i18n="legend">Легенда на планетите</summary>
+    <div class="legend" id="legend"></div>
+  </details>
+
+  <details class="box"><summary data-i18n="whatis">Какво е това?</summary>
+    <div class="boxbody">
+      <p data-i18n="whatis_p1">Светлата част на денонощието (от изгрев до залез) се дели на 12 равни помежду си „дневни часа“, а тъмната (от залез до следващия изгрев) — на 12 „нощни часа“. Затова те почти никога не са по 60 минути.</p>
+      <p data-i18n="whatis_p2">Всеки такъв час се управлява от една от седемте класически планети по халдейския ред: Сатурн → Юпитер → Марс → Слънце → Венера → Меркурий → Луна. Първият час след изгрева носи планетата-владетел на деня (понеделник — Луна, вторник — Марс и т.н.).</p>
+      <p data-i18n="whatis_p3">Изгревът и залезът се изчисляват от твоите координати и датата по астрономическия алгоритъм на NOAA. Часовете са в часовия пояс на устройството ти (лятно/зимно време се отчита автоматично).</p>
+    </div>
+  </details>
+
+  <details class="box"><summary data-i18n="locset">Местоположение и настройки</summary>
+    <div class="setrow">
+      <label for="citySel" data-i18n="choosecity">Избери град</label>
+      <select id="citySel"></select>
+      <div class="twocol" style="margin-top:10px">
+        <div><label for="latIn" data-i18n="lat">Географска ширина</label><input id="latIn" type="number" step="0.0001" inputmode="decimal"></div>
+        <div><label for="lonIn" data-i18n="lon">Географска дължина</label><input id="lonIn" type="number" step="0.0001" inputmode="decimal"></div>
+      </div>
+      <div class="btnrow">
+        <button id="applyBtn" data-i18n="applycoord">Приложи координати</button>
+        <button id="gps2Btn" class="ghost" data-i18n="locateme">Открий ме (GPS)</button>
+      </div>
+      <div class="msg" id="setMsg"></div>
+    </div>
+  </details>
+
+  <details class="box" id="notifBox"><summary data-i18n="notif_title">Известия</summary>
+    <div class="notifwrap">
+      <div class="notifintro" data-i18n="notif_intro"></div>
+      <div class="notifperm">
+        <button id="notifEnable" data-i18n="notif_enable">Разреши известия</button>
+        <button id="notifTest" class="ghost" data-i18n="notif_test">Изпробвай</button>
+      </div>
+      <div class="msg" id="notifMsg"></div>
+      <div class="notiflist" id="notifList"></div>
+      <div class="iosnote" data-i18n="ios_note"></div>
+    </div>
+  </details>
+
+  <div class="foot" data-i18n="foot">
+    GPS се включва автоматично, когато отвориш приложението като сайт на телефона си.
+    В този преглед може да е блокиран — тогава избери град или въведи координати ръчно.
+  </div>
+</div>
+
+<script>
+/* ---------- Език / Language ---------- */
+let lang='bg';
+try{const s=localStorage.getItem('hora_lang');if(s==='bg'||s==='en')lang=s;}catch(e){}
+let LOCALE=lang==='bg'?'bg-BG':'en-GB';
+const I18N={
+  bg:{subtitle:'Планетарен Часовник',now:'СЕГА',refresh:'обнови',timeleft:'До края на този час остават:',thisweek:'↩ Текуща седмица',legend:'Легенда на планетите',whatis:'Какво е това?',locset:'Местоположение и настройки',choosecity:'Избери град',lat:'Географска ширина',lon:'Географска дължина',applycoord:'Приложи координати',locateme:'Открий ме (GPS)',tapcell:'Докосни клетка за час и управител',
+    foot:'GPS се включва автоматично, когато отвориш приложението като сайт на телефона си. В този преглед може да е блокиран — тогава избери град или въведи координати ръчно.',
+    whatis_p1:'Светлата част на денонощието (от изгрев до залез) се дели на 12 равни помежду си „дневни часа“, а тъмната (от залез до следващия изгрев) — на 12 „нощни часа“. Затова те почти никога не са по 60 минути.',
+    whatis_p2:'Всеки такъв час се управлява от една от седемте класически планети по халдейския ред: Сатурн → Юпитер → Марс → Слънце → Венера → Меркурий → Луна. Първият час след изгрева носи планетата-владетел на деня (понеделник — Луна, вторник — Марс и т.н.).',
+    whatis_p3:'Изгревът и залезът се изчисляват от твоите координати и датата по астрономическия алгоритъм на NOAA. Часовете са в часовия пояс на устройството ти (лятно/зимно време се отчита автоматично).',
+    loading:'Зареждане…',nodata:'Няма данни',nodatadate:'Няма данни за тази дата (полярен ден/нощ).',
+    daysep:'ДЕН',nightsep:'НОЩ',hourscorner:'часове',wk:'седм.',of12:'от 12',hourword:'час',
+    mylocation:'Моето местоположение',manual:'Ръчно зададено',invalidcoord:'Невалидни координати.',applied:'Приложено.',gpsfromgps:'Координатите са от GPS.',gpserr:'GPS грешка: ',
+    gps_locating:'Определям местоположение…',gps_done:'Готово — координатите са от GPS.',
+    gps_err:'GPS не е достъпен в този преглед. Отвори приложението като сайт на телефона си — тогава ще те пита за разрешение автоматично. Засега избери град или въведи координати по-долу.',
+    gps_unsupported:'Устройството не поддържа геолокация. Въведи координати ръчно.',
+    dn_day:'дн.',dn_night:'нощ.',Day:'Дневен',Night:'Нощен',
+    dst_change:'часовникът се сменя',dst_fwd:'лятно време, напред с 1 час',dst_back:'зимно време, назад с 1 час',dst_tail:'Денят свети в таблицата; часовете вече отчитат смяната.',
+    notif_title:'Известия',
+    notif_intro:'По подразбиране всичко е изключено. Включиш ли нещо, по подразбиране е 15 мин предизвестие и само за дневен час. Известията работят, докато приложението е отворено; за да звънят и при затворено приложение, е нужна сървърната стъпка.',
+    notif_enable:'Разреши известия',notif_test:'Изпробвай',notif_night:'+ нощ',min:'мин',starts:'започва',start_pl:'започват',in_min:'след',now_word:'сега',
+    notif_ok:'Известията са разрешени.',notif_denied:'Браузърът блокира известията. Разреши ги от настройките на сайта.',notif_need:'Натисни „Разреши известия“, за да получаваш сигнали.',notif_sent:'Изпратено пробно известие.',
+    ios_note:'На iPhone известията работят само ако приложението е добавено на началния екран.',
+    ev_sunrise:'Изгрев',ev_zenith:'Зенит',ev_sunset:'Залез',ev_midnight:'Полунощ',len_day:'Дневен час',len_night:'Нощен час',ph_sun:'Слънчев час',ph_moon:'Лунен час',ph_mars:'Марсов час',ph_mercury:'Меркуриев час',ph_jupiter:'Юпитеров час',ph_venus:'Венерин час',ph_saturn:'Сатурнов час'},
+  en:{subtitle:'Planetary Hours Clock',now:'NOW',refresh:'refresh',timeleft:'Time left in this hour:',thisweek:'↩ This week',legend:'Planet legend',whatis:'What is this?',locset:'Location & settings',choosecity:'Choose city',lat:'Latitude',lon:'Longitude',applycoord:'Apply coordinates',locateme:'Locate me (GPS)',tapcell:'Tap a cell for its hour and ruler',
+    foot:'GPS turns on automatically when you open the app as a site on your phone. In this preview it may be blocked — then pick a city or enter coordinates manually.',
+    whatis_p1:'The daylight part of the day (sunrise to sunset) is split into 12 equal “day hours”, and the dark part (sunset to the next sunrise) into 12 “night hours”. That is why they are almost never exactly 60 minutes long.',
+    whatis_p2:'Each hour is ruled by one of the seven classical planets in Chaldean order: Saturn → Jupiter → Mars → Sun → Venus → Mercury → Moon. The first hour after sunrise carries the day’s ruling planet (Monday — Moon, Tuesday — Mars, and so on).',
+    whatis_p3:'Sunrise and sunset are computed from your coordinates and the date using NOAA’s astronomical algorithm. Hours are shown in your device’s time zone (daylight saving is handled automatically).',
+    loading:'Loading…',nodata:'No data',nodatadate:'No data for this date (polar day/night).',
+    daysep:'DAY',nightsep:'NIGHT',hourscorner:'hours',wk:'wk',of12:'of 12',hourword:'hour',
+    mylocation:'My location',manual:'Manual',invalidcoord:'Invalid coordinates.',applied:'Applied.',gpsfromgps:'Coordinates from GPS.',gpserr:'GPS error: ',
+    gps_locating:'Locating…',gps_done:'Done — coordinates from GPS.',
+    gps_err:'GPS isn’t available in this preview. Open the app as a site on your phone — it will then ask for permission automatically. For now pick a city or enter coordinates below.',
+    gps_unsupported:'This device doesn’t support geolocation. Enter coordinates manually.',
+    dn_day:'day',dn_night:'night',Day:'Day',Night:'Night',
+    dst_change:'the clock changes',dst_fwd:'daylight saving, forward 1 hour',dst_back:'standard time, back 1 hour',dst_tail:'The day is highlighted in the table; hours already account for the change.',
+    notif_title:'Notifications',
+    notif_intro:'Everything is off by default. When you enable something, the default is 15 min advance notice and day hours only. Notifications fire while the app is open; to ring with the app closed, the server step is required.',
+    notif_enable:'Enable notifications',notif_test:'Test',notif_night:'+ night',min:'min',starts:'starts',start_pl:'start',in_min:'in',now_word:'now',
+    notif_ok:'Notifications are enabled.',notif_denied:'The browser blocked notifications. Allow them in the site settings.',notif_need:'Press “Enable notifications” to receive alerts.',notif_sent:'Test notification sent.',
+    ios_note:'On iPhone notifications work only if the app is added to the home screen.',
+    ev_sunrise:'Sunrise',ev_zenith:'Zenith',ev_sunset:'Sunset',ev_midnight:'Midnight',len_day:'Day hour',len_night:'Night hour',
+    ph_sun:'Sun hour',ph_moon:'Moon hour',ph_mars:'Mars hour',ph_mercury:'Mercury hour',ph_jupiter:'Jupiter hour',ph_venus:'Venus hour',ph_saturn:'Saturn hour'}
+};
+const tr=k=>I18N[lang][k];
+
+/* ---------- Астрономия: изгрев/залез (NOAA) ---------- */
+const rad=d=>d*Math.PI/180, deg=r=>r*180/Math.PI;
+function julianDay(y,m,d){if(m<=2){y-=1;m+=12;}const A=Math.floor(y/100),B=2-A+Math.floor(A/4);
+  return Math.floor(365.25*(y+4716))+Math.floor(30.6001*(m+1))+d+B-1524.5;}
+const Tc=jd=>(jd-2451545)/36525;
+const mLong=t=>(((280.46646+t*(36000.76983+t*0.0003032))%360)+360)%360;
+const mAnom=t=>357.52911+t*(35999.05029-0.0001537*t);
+const eccen=t=>0.016708634-t*(0.000042037+0.0000001267*t);
+function eqCtr(t){const m=rad(mAnom(t));
+  return Math.sin(m)*(1.914602-t*(0.004817+0.000014*t))+Math.sin(2*m)*(0.019993-0.000101*t)+Math.sin(3*m)*0.000289;}
+const tLong=t=>mLong(t)+eqCtr(t);
+function aLong(t){const o=tLong(t),om=125.04-1934.136*t;return o-0.00569-0.00478*Math.sin(rad(om));}
+function obliq(t){const s=21.448-t*(46.8150+t*(0.00059-t*0.001813)),e0=23+(26+s/60)/60,om=125.04-1934.136*t;
+  return e0+0.00256*Math.cos(rad(om));}
+const decl=t=>deg(Math.asin(Math.sin(rad(obliq(t)))*Math.sin(rad(aLong(t)))));
+function eqTime(t){const eps=obliq(t),l0=mLong(t),e=eccen(t),m=mAnom(t);let y=Math.tan(rad(eps)/2);y*=y;
+  const E=y*Math.sin(2*rad(l0))-2*e*Math.sin(rad(m))+4*e*y*Math.sin(rad(m))*Math.cos(2*rad(l0))
+    -0.5*y*y*Math.sin(4*rad(l0))-1.25*e*e*Math.sin(2*rad(m));return deg(E)*4;}
+function hourAngle(lat,d){const la=rad(lat),dd=rad(d);
+  let x=Math.cos(rad(90.833))/(Math.cos(la)*Math.cos(dd))-Math.tan(la)*Math.tan(dd);
+  if(x<-1||x>1)return null;return deg(Math.acos(x));}
+function eventUTCmin(jd,lat,lonW,sunrise){let t=Tc(jd);let ha=hourAngle(lat,decl(t));if(ha===null)return null;
+  let delta=lonW+(sunrise?-ha:ha),tUTC=720+4*delta-eqTime(t);
+  let t2=Tc(jd+tUTC/1440);ha=hourAngle(lat,decl(t2));if(ha===null)return null;
+  delta=lonW+(sunrise?-ha:ha);return 720+4*delta-eqTime(t2);}
+function sunEvent(y,m,d,lat,lonE,sunrise){
+  const mins=eventUTCmin(julianDay(y,m,d),lat,-lonE,sunrise);
+  if(mins===null)return null;
+  const dt=new Date(Date.UTC(y,m-1,d,0,0,0));dt.setUTCMinutes(dt.getUTCMinutes()+mins);return dt;}
+
+/* ---------- Планети ---------- */
+const PL={
+  sun:{n:'Слънце',en:'Sun',c:'#FF9233'},
+  moon:{n:'Луна',en:'Moon',c:'#74C24A'},
+  mercury:{n:'Меркурий',en:'Mercury',c:'#FFD12E'},
+  venus:{n:'Венера',en:'Venus',c:'#F285BE'},
+  mars:{n:'Марс',en:'Mars',c:'#FF4D42'},
+  jupiter:{n:'Юпитер',en:'Jupiter',c:'#58C0F0'},
+  saturn:{n:'Сатурн',en:'Saturn',c:'#A579E6'}
+};
+const plName=k=>lang==='bg'?PL[k].n:PL[k].en;
+
+/* ---------- Икони за изгрев/зенит/залез/полунощ ---------- */
+const SVG_SUNRISE=`<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 17 A6 6 0 0 1 18 17 Z" fill="#FFD23A"/><line x1="3" y1="18.6" x2="21" y2="18.6" stroke="#FFD23A" stroke-width="2.2" stroke-linecap="round"/><path d="M12 2 L12 8 M9 5 L12 2 L15 5" stroke="#FFD23A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const SVG_ZENITH=`<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="5.4" fill="#FFD12E"/><g stroke="#FFD12E" stroke-width="2.1" stroke-linecap="round"><line x1="12" y1="1.5" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="22.5"/><line x1="1.5" y1="12" x2="4" y2="12"/><line x1="20" y1="12" x2="22.5" y2="12"/><line x1="4.5" y1="4.5" x2="6.3" y2="6.3"/><line x1="17.7" y1="17.7" x2="19.5" y2="19.5"/><line x1="19.5" y1="4.5" x2="17.7" y2="6.3"/><line x1="6.3" y1="17.7" x2="4.5" y2="19.5"/></g></svg>`;
+const SVG_SUNSET=`<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 17 A6 6 0 0 1 18 17 Z" fill="#E0883A"/><line x1="3" y1="18.6" x2="21" y2="18.6" stroke="#E0883A" stroke-width="2.2" stroke-linecap="round"/><path d="M12 8 L12 2 M9 5 L12 8 L15 5" stroke="#E0883A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const SVG_MIDNIGHT=`<svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path d="M16 3.4 A9 9 0 1 0 16 20.6 A7 7 0 1 1 16 3.4 Z" fill="#9DB0F0"/></svg>`;
+function evtIcon(r){if(r===0)return SVG_SUNRISE;if(r===6)return SVG_ZENITH;if(r===12)return SVG_SUNSET;if(r===18)return SVG_MIDNIGHT;return '';}
+const CHARS={sun:'\u2609',moon:'\u263D',mercury:'\u263F',venus:'\u2640',mars:'\u2642',saturn:'\u2644'};
+const JUP=`<svg class="jupsvg" viewBox="0 0 479.877236 568" fill="currentColor" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet"><g transform="translate(-24.000000,588.000000) scale(0.100000,-0.100000)"
+fill="currentColor" stroke="none">
+<path d="M4000 5860 c-9 -17 -21 -20 -80 -20 -59 0 -71 -3 -80 -20 -7 -13 -21
+-20 -40 -20 -19 0 -33 -7 -40 -20 -7 -13 -21 -20 -40 -20 -19 0 -33 -7 -40
+-20 -6 -12 -21 -20 -36 -20 -35 0 -244 -209 -244 -244 0 -15 -8 -30 -20 -36
+-13 -7 -20 -21 -20 -40 0 -19 -7 -33 -20 -40 -16 -8 -20 -21 -20 -60 0 -39 -4
+-52 -20 -60 -19 -10 -20 -21 -20 -220 0 -199 1 -210 20 -220 16 -8 20 -21 20
+-60 0 -39 4 -52 20 -60 12 -6 20 -21 20 -36 0 -19 17 -43 59 -83 41 -40 60
+-66 63 -87 2 -24 8 -30 32 -32 21 -3 47 -22 87 -63 40 -42 64 -59 83 -59 15 0
+30 -8 36 -20 6 -12 21 -20 36 -20 15 0 38 -12 55 -29 29 -30 29 -30 27 -1118
+l-3 -1088 -1032 -3 c-1021 -2 -1032 -2 -1038 -22 -8 -27 -45 -27 -45 0 0 11 4
+20 10 20 5 0 113 103 240 230 155 154 230 236 230 251 0 13 30 50 80 99 55 53
+80 86 80 102 0 14 15 36 40 58 26 23 40 44 40 60 0 16 14 37 40 60 28 25 40
+43 40 62 0 17 8 31 20 38 13 7 20 21 20 40 0 19 7 33 20 40 13 7 20 21 20 40
+0 19 7 33 20 40 13 7 20 21 20 40 0 19 7 33 20 40 13 7 20 21 20 40 0 19 7 33
+20 40 16 8 20 21 20 60 0 39 4 52 20 60 16 8 20 21 20 60 0 39 4 52 20 60 17
+9 20 21 20 80 0 59 3 71 20 80 18 9 20 21 20 100 0 79 2 91 20 100 19 10 20
+21 20 240 0 219 -1 230 -20 240 -18 9 -20 21 -20 100 0 79 -2 91 -20 100 -16
+8 -20 21 -20 60 0 39 -4 52 -20 60 -13 7 -20 21 -20 40 0 19 -7 33 -20 40 -13
+7 -20 21 -20 40 0 19 -7 33 -20 40 -12 7 -20 21 -20 38 0 19 -12 37 -40 62
+-24 21 -40 44 -40 58 0 33 -291 322 -324 322 -15 0 -30 8 -36 20 -7 12 -21 20
+-38 20 -19 0 -37 12 -62 40 -31 36 -40 40 -82 40 -37 0 -50 4 -58 20 -8 16
+-21 20 -60 20 -39 0 -52 4 -60 20 -10 18 -21 20 -140 20 -119 0 -130 2 -140
+20 -7 13 -21 20 -40 20 -19 0 -33 -7 -40 -20 -10 -18 -21 -20 -140 -20 -119 0
+-130 -2 -140 -20 -8 -16 -21 -20 -60 -20 -39 0 -52 -4 -60 -20 -8 -16 -21 -20
+-60 -20 -39 0 -52 -4 -60 -20 -7 -13 -21 -20 -40 -20 -19 0 -33 -7 -40 -20 -7
+-12 -21 -20 -38 -20 -19 0 -37 -12 -62 -40 -21 -24 -44 -40 -58 -40 -31 0
+-282 -251 -282 -282 0 -14 -16 -37 -40 -58 -28 -25 -40 -43 -40 -62 0 -17 -8
+-31 -20 -38 -13 -7 -20 -21 -20 -40 0 -19 -7 -33 -20 -40 -13 -7 -20 -21 -20
+-40 0 -19 -7 -33 -20 -40 -18 -9 -20 -21 -20 -100 0 -79 -2 -91 -20 -100 -19
+-10 -20 -21 -20 -160 0 -139 1 -150 20 -160 17 -9 20 -21 20 -80 0 -59 3 -71
+20 -80 13 -7 20 -21 20 -40 0 -19 7 -33 20 -40 12 -6 20 -21 20 -36 0 -19 17
+-43 59 -83 41 -40 60 -66 63 -87 2 -24 8 -30 33 -32 19 -3 43 -18 66 -43 38
+-41 84 -53 95 -24 3 8 14 17 25 20 25 8 24 41 -1 48 -18 5 -20 14 -20 96 0 80
+-2 92 -20 101 -19 10 -20 21 -20 240 0 219 1 230 20 240 16 8 20 21 20 60 0
+39 4 52 20 60 16 8 20 21 20 60 0 39 4 52 20 60 12 6 20 21 20 36 0 35 249
+284 284 284 15 0 30 8 36 20 7 13 21 20 40 20 19 0 33 7 40 20 7 13 21 20 40
+20 19 0 33 7 40 20 10 19 21 20 280 20 259 0 270 -1 280 -20 8 -16 21 -20 60
+-20 39 0 52 -4 60 -20 6 -12 21 -20 36 -20 35 0 284 -249 284 -284 0 -15 8
+-30 20 -36 13 -7 20 -21 20 -40 0 -19 7 -33 20 -40 17 -9 20 -21 20 -80 0 -59
+3 -71 20 -80 19 -10 20 -21 20 -300 0 -279 -1 -290 -20 -300 -17 -9 -20 -21
+-20 -80 0 -59 -3 -71 -20 -80 -16 -8 -20 -21 -20 -60 0 -39 -4 -52 -20 -60
+-16 -8 -20 -21 -20 -60 0 -39 -4 -52 -20 -60 -13 -7 -20 -21 -20 -40 0 -19 -7
+-33 -20 -40 -13 -7 -20 -21 -20 -40 0 -19 -7 -33 -20 -40 -13 -7 -20 -21 -20
+-40 0 -19 -7 -33 -20 -40 -12 -7 -20 -21 -20 -38 0 -19 -12 -37 -40 -62 -25
+-22 -40 -44 -40 -59 0 -15 -20 -43 -60 -81 -36 -35 -60 -66 -60 -79 0 -31
+-452 -481 -482 -481 -14 0 -37 -16 -58 -40 -23 -26 -44 -40 -60 -40 -16 0 -37
+-14 -60 -40 -25 -28 -43 -40 -62 -40 -17 0 -31 -8 -38 -20 -7 -13 -21 -20 -40
+-20 -19 0 -33 -7 -40 -20 -7 -13 -21 -20 -40 -20 -19 0 -33 -7 -40 -20 -7 -13
+-21 -20 -40 -20 -19 0 -33 -7 -40 -20 -7 -13 -21 -20 -40 -20 -19 0 -33 -7
+-40 -20 -8 -16 -21 -20 -60 -20 -39 0 -52 -4 -60 -20 -8 -15 -21 -20 -56 -20
+-41 0 -50 -5 -94 -50 -50 -49 -50 -49 -50 -194 0 -133 2 -146 19 -156 12 -6
+21 -23 23 -43 3 -32 3 -32 1658 -37 l1655 -5 3 -628 c2 -629 2 -629 31 -658
+29 -29 29 -29 231 -29 202 0 202 0 231 29 29 29 29 29 31 658 l3 628 315 5
+c315 5 315 5 318 37 2 20 11 37 23 43 18 10 19 21 17 203 -3 192 -3 192 -35
+195 -20 2 -37 11 -43 23 -10 18 -23 19 -220 19 -199 0 -210 -1 -220 -20 -14
+-27 -65 -27 -80 -1 -6 12 -23 21 -43 23 -32 3 -32 3 -32 1098 0 1095 0 1095
+32 1098 20 2 37 11 43 23 7 12 21 19 40 19 19 0 33 7 40 20 7 12 21 20 38 20
+19 0 37 12 62 40 22 25 44 40 58 40 31 0 122 91 122 122 0 14 15 36 40 58 28
+25 40 43 40 62 0 17 8 31 20 38 13 7 20 21 20 40 0 19 7 33 20 40 18 9 20 21
+20 100 0 79 2 91 20 100 16 8 20 21 20 60 0 39 -4 52 -20 60 -18 9 -20 21 -20
+100 0 79 -2 91 -20 100 -16 8 -20 21 -20 60 0 39 -4 52 -20 60 -12 6 -20 21
+-20 36 0 33 -249 284 -282 284 -14 0 -37 16 -58 40 -31 36 -40 40 -82 40 -37
+0 -50 4 -58 20 -8 16 -21 20 -60 20 -39 0 -52 4 -60 20 -10 18 -21 20 -140 20
+-119 0 -130 -2 -140 -20z m280 -400 c7 -13 21 -20 40 -20 19 0 33 -7 40 -20 6
+-12 21 -20 36 -20 32 0 84 -50 84 -82 0 -14 15 -36 40 -58 39 -34 40 -36 40
+-102 0 -57 3 -69 20 -78 16 -8 20 -21 20 -60 0 -39 -4 -52 -20 -60 -16 -8 -20
+-21 -20 -60 0 -39 -4 -52 -20 -60 -12 -6 -20 -21 -20 -36 0 -35 -129 -164
+-164 -164 -15 0 -30 -8 -36 -20 -10 -19 -21 -20 -198 -20 -187 0 -187 0 -222
+40 -22 25 -44 40 -58 40 -32 0 -82 52 -82 84 0 15 -8 30 -20 36 -13 7 -20 21
+-20 40 0 19 -7 33 -20 40 -19 10 -20 21 -20 160 0 139 1 150 20 160 12 6 20
+21 20 36 0 18 25 49 90 114 86 87 91 90 134 90 35 0 48 5 56 20 10 18 21 20
+140 20 119 0 130 -2 140 -20z"/>
+</g></svg>`;
+const glyph=k=> k==='jupiter'
+  ? `<span class="sym jup">${JUP}</span>`
+  : `<span class="sym${(k==='venus'||k==='mars')?' big':''}">${CHARS[k]}</span>`;
+const CHALDEAN=['saturn','jupiter','mars','sun','venus','mercury','moon'];
+const DAY_RULER={0:'sun',1:'moon',2:'mars',3:'mercury',4:'jupiter',5:'venus',6:'saturn'};
+const planetForHour=(ruler,i)=>CHALDEAN[(CHALDEAN.indexOf(ruler)+i)%7];
+
+const MONTHS_BG=['януари','февруари','март','април','май','юни','юли','август','септември','октомври','ноември','декември'];
+const MONTHS_EN=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const WD_SHORT_BG=['нед','пон','вт','ср','чет','пет','съб'];
+const WD_SHORT_EN=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const WD_FULL_BG=['Неделя','Понеделник','Вторник','Сряда','Четвъртък','Петък','Събота'];
+const WD_FULL_EN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+let MONTHS=MONTHS_BG,WD_SHORT=WD_SHORT_BG,WD_FULL=WD_FULL_BG;
+function hourLong(type,idx){return `${tr(type==='day'?'Day':'Night')} ${tr('hourword')} ${idx} ${tr('of12')}`;}
+function hourMid(type,idx){return `${tr(type==='day'?'Day':'Night')} ${tr('hourword')} ${idx}`;}
+function hourShort(type,idx){return `${tr(type==='day'?'dn_day':'dn_night')} ${tr('hourword')} ${idx}`;}
+
+/* ---------- Помощни ---------- */
+const ymd=d=>({y:d.getFullYear(),m:d.getMonth()+1,d:d.getDate()});
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x;};
+const midnight=d=>new Date(d.getFullYear(),d.getMonth(),d.getDate());
+const hhmm=d=>d.toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit',hour12:false});
+function sundayOf(d){const x=midnight(d);x.setDate(x.getDate()-x.getDay());return x;}
+function isoWeek(d){
+  const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));
+  const day=(t.getUTCDay()+6)%7;t.setUTCDate(t.getUTCDate()-day+3);
+  const f=new Date(Date.UTC(t.getUTCFullYear(),0,4));
+  const fd=(f.getUTCDay()+6)%7;f.setUTCDate(f.getUTCDate()-fd+3);
+  return 1+Math.round((t-f)/6048e5);
+}
+function isDSTChangeDay(date){
+  const a=new Date(date.getFullYear(),date.getMonth(),date.getDate(),0,0,0);
+  const b=new Date(date.getFullYear(),date.getMonth(),date.getDate()+1,0,0,0);
+  return a.getTimezoneOffset()!==b.getTimezoneOffset();
+}
+function fmtDur(ms){if(ms<0)ms=0;const s=Math.floor(ms/1000);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),ss=s%60;
+  const p=n=>String(n).padStart(2,'0');return h>0?`${h}:${p(m)}:${p(ss)}`:`${p(m)}:${p(ss)}`;}
+function durHM(ms){const m=Math.round(ms/60000),h=Math.floor(m/60),mm=m%60;return lang==='bg'?(h>0?`${h} ч ${mm} м`:`${mm} м`):(h>0?`${h}h ${mm}m`:`${mm}m`);}
+
+/* ---------- Състояние ---------- */
+const CITIES=[
+  ['София',42.6977,23.3219,'Sofia'],['Пловдив',42.1354,24.7453,'Plovdiv'],['Варна',43.2141,27.9147,'Varna'],
+  ['Бургас',42.5048,27.4626,'Burgas'],['Русе',43.8356,25.9657,'Ruse'],['Стара Загора',42.4258,25.6345,'Stara Zagora'],
+  ['Велико Търново',43.0757,25.6172,'Veliko Tarnovo'],['Благоевград',42.0119,23.0897,'Blagoevgrad'],
+  ['Лондон',51.5074,-0.1278,'London'],['Истанбул',41.0082,28.9784,'Istanbul'],['Атина',37.9838,23.7275,'Athens'],['Ню Йорк',40.7128,-74.0060,'New York']
+];
+const cityName=i=>lang==='bg'?CITIES[i][0]:(CITIES[i][3]||CITIES[i][0]);
+const state={lat:42.6977,lon:23.3219,name:'София',locKey:0,weekRef:new Date()};
+function locNameStr(){
+  if(state.locKey==='mylocation')return tr('mylocation');
+  if(state.locKey==='manual')return tr('manual');
+  if(typeof state.locKey==='number')return cityName(state.locKey);
+  return state.name;
+}
+const cache=new Map();
+let sel=null; // {dayIdx,slotIdx}
+
+function computeDay(dateObj){
+  const key=state.lat.toFixed(4)+','+state.lon.toFixed(4)+','+dateObj.toDateString();
+  if(cache.has(key))return cache.get(key);
+  const a=ymd(dateObj),b=ymd(addDays(dateObj,1));
+  const sr=sunEvent(a.y,a.m,a.d,state.lat,state.lon,true);
+  const ss=sunEvent(a.y,a.m,a.d,state.lat,state.lon,false);
+  const srN=sunEvent(b.y,b.m,b.d,state.lat,state.lon,true);
+  const valid=!!(sr&&ss&&srN);
+  const slots=[];
+  if(valid){
+    const dayH=(ss-sr)/12,nightH=(srN-ss)/12,ruler=DAY_RULER[dateObj.getDay()];
+    for(let i=0;i<12;i++)slots.push({start:new Date(+sr+i*dayH),end:new Date(+sr+(i+1)*dayH),type:'day',idx:i+1,planet:planetForHour(ruler,i)});
+    for(let i=0;i<12;i++)slots.push({start:new Date(+ss+i*nightH),end:new Date(+ss+(i+1)*nightH),type:'night',idx:i+1,planet:planetForHour(ruler,12+i)});
+  }
+  const obj={date:new Date(dateObj),sunrise:sr,sunset:ss,slots,valid};
+  cache.set(key,obj);return obj;
+}
+function findActive(now){
+  for(const off of [0,-1]){
+    const day=computeDay(addDays(now,off));
+    if(day.valid&&now>=day.slots[0].start&&now<day.slots[23].end){
+      const idx=day.slots.findIndex(s=>now>=s.start&&now<s.end);
+      if(idx>=0)return{day,idx};
+    }
+  }
+  return null;
+}
+
+/* ---------- Рендер на мрежата ---------- */
+let weekDays=[];
+function buildGrid(){
+  const sun=sundayOf(state.weekRef);
+  weekDays=[];for(let i=0;i<7;i++)weekDays.push(computeDay(addDays(sun,i)));
+  const todayStr=new Date().toDateString();
+  let refIdx=weekDays.findIndex(d=>d.date.toDateString()===todayStr);
+  if(refIdx<0)refIdx=0;
+  const ref=weekDays[refIdx];
+
+  const refLbl=`${ref.date.getDate()}.${ref.date.getMonth()+1}`;
+  let html=`<div class="gh corner">${tr('hourscorner')}<span>${refLbl}</span></div>`;
+  let dstDay=null;
+  weekDays.forEach((d)=>{
+    const isToday=d.date.toDateString()===todayStr;
+    const isDst=isDSTChangeDay(d.date); if(isDst)dstDay=d.date;
+    const ss=d.valid?`<div class="ss"><span class="up">↑${hhmm(d.sunrise)}</span> <span class="dw">↓${hhmm(d.sunset)}</span></div>`:'<div class="ss">—</div>';
+    html+=`<div class="gh${isToday?' today':''}${isDst?' dst':''}"><div class="dn">${WD_SHORT[d.date.getDay()]}${isDst?' ⏰':''}</div><div class="dd">${d.date.getDate()}.${d.date.getMonth()+1}</div>${ss}</div>`;
+  });
+  for(let r=0;r<24;r++){
+    if(r===0)html+=`<div class="daysep">${tr('daysep')}</div>`;
+    if(r===12)html+=`<div class="nightsep">${tr('nightsep')}</div>`;
+    let a='—',b='';
+    if(ref.valid){a=hhmm(ref.slots[r].start);b=hhmm(ref.slots[r].end);}
+    const ic=evtIcon(r);
+    const evt = ic?`<span class="evt">${ic}</span>`:'';
+    html+=`<div class="rl ${r<12?'d':'n'}" data-rl="${r}">${evt}<span class="a">${a}</span><span class="b">${b}</span></div>`;
+    weekDays.forEach((d,c)=>{
+      const isToday=d.date.toDateString()===todayStr;
+      const extra=(isToday?' todaycol':'')+(isDSTChangeDay(d.date)?' dstcol':'');
+      if(!d.valid){html+=`<div class="cell ${r<12?'day':'night'}${extra}">·</div>`;return;}
+      const sl=d.slots[r],p=PL[sl.planet];
+      html+=`<div class="cell ${r<12?'day':'night'}${extra}" data-c="${c}" data-r="${r}" style="color:${p.c}"><span class="gl">${glyph(sl.planet)}</span></div>`;
+    });
+  }
+  document.getElementById('grid').innerHTML=html;
+
+  const s=weekDays[0].date,e=weekDays[6].date;
+  const lbl=s.getMonth()===e.getMonth()
+    ? `${s.getDate()} – ${e.getDate()} ${MONTHS[e.getMonth()]} ${e.getFullYear()}`
+    : `${s.getDate()} ${MONTHS[s.getMonth()]} – ${e.getDate()} ${MONTHS[e.getMonth()]} ${e.getFullYear()}`;
+  document.getElementById('weekLbl').textContent=lbl+` (${tr('wk')} ${isoWeek(weekDays[4].date)})`;
+  document.getElementById('todayBtn').hidden=(sun.toDateString()===sundayOf(new Date()).toDateString());
+
+  const note=document.getElementById('dstNote');
+  if(dstDay){
+    const o0=new Date(dstDay.getFullYear(),dstDay.getMonth(),dstDay.getDate()).getTimezoneOffset();
+    const o1=new Date(dstDay.getFullYear(),dstDay.getMonth(),dstDay.getDate()+1).getTimezoneOffset();
+    const fwd=o0>o1;
+    note.hidden=false;
+    note.innerHTML=`⏰ <b>${WD_FULL[dstDay.getDay()]} ${dstDay.getDate()} ${MONTHS[dstDay.getMonth()]}</b> — ${tr('dst_change')} (${fwd?tr('dst_fwd'):tr('dst_back')}). ${tr('dst_tail')}`;
+  } else note.hidden=true;
+
+  applyHighlights();
+  if(!sel){const a2=findActive(new Date());if(a2){const ci=weekDays.findIndex(d=>d.date.toDateString()===a2.day.date.toDateString());if(ci>=0)sel={dayIdx:ci,slotIdx:a2.idx};}}
+  renderDetail();
+}
+
+function applyHighlights(){
+  const active=findActive(new Date());
+  document.querySelectorAll('.nowmark').forEach(c=>{c.classList.remove('nowmark','now');c.style.boxShadow='';c.style.background='';});
+  document.querySelectorAll('.cell.sel').forEach(c=>c.classList.remove('sel'));
+  if(active){
+    const ci=weekDays.findIndex(d=>d.date.toDateString()===active.day.date.toDateString());
+    if(ci>=0){
+      const r=active.idx;
+      const C='#f2c83e';
+      const H=`inset 0 2px 0 ${C},inset 0 -2px 0 ${C}`;
+      const V=`inset 2px 0 0 ${C},inset -2px 0 0 ${C}`;
+      // хоризонтален контур по реда на часа (без текущата клетка)
+      const rl=document.querySelector(`.rl[data-rl="${r}"]`);
+      if(rl){rl.classList.add('nowmark');rl.style.boxShadow=`${H},inset 2px 0 0 ${C}`;}
+      document.querySelectorAll(`.cell[data-r="${r}"]`).forEach(c=>{
+        if(+c.dataset.c===ci)return;
+        c.classList.add('nowmark');c.style.boxShadow=H+(+c.dataset.c===6?`,inset -2px 0 0 ${C}`:'');});
+      // вертикален контур по днешния ден (без текущата клетка)
+      document.querySelectorAll(`.cell[data-c="${ci}"]`).forEach(c=>{
+        if(+c.dataset.r===r)return;
+        c.classList.add('nowmark');c.style.boxShadow=V;});
+      // текущата клетка: в негатив + пълна рамка (пресичането на контурите)
+      const cell=document.querySelector(`.cell[data-c="${ci}"][data-r="${r}"]`);
+      if(cell){cell.classList.add('now','nowmark');
+        cell.style.boxShadow=`inset 0 0 0 2px ${C}`;
+        cell.style.background = r<12 ? '#0b0f24' : '#34407e';}
+    }
+  }
+  if(sel){const c=document.querySelector(`.cell[data-c="${sel.dayIdx}"][data-r="${sel.slotIdx}"]`);
+    if(c&&!c.classList.contains('now')){c.classList.add('sel','nowmark');c.style.boxShadow='inset 0 0 0 2px #ffffffcc';}}
+}
+
+function renderDetail(){
+  const box=document.getElementById('detail');
+  if(!sel||!weekDays[sel.dayIdx]||!weekDays[sel.dayIdx].valid){
+    box.querySelector('.dh').textContent=tr('tapcell');
+    box.querySelector('.db').style.display='none';return;
+  }
+  const d=weekDays[sel.dayIdx],sl=d.slots[sel.slotIdx],p=PL[sl.planet];
+  box.querySelector('.dh').textContent=`${WD_FULL[d.date.getDay()]} ${d.date.getDate()} ${MONTHS[d.date.getMonth()]}`;
+  const db=box.querySelector('.db');db.style.display='flex';
+  db.innerHTML=`<span class="dg" style="color:${p.c}">${glyph(sl.planet)}</span>
+    <span class="dt">${plName(sl.planet)}<small>${hourMid(sl.type,sl.idx)} · ${hhmm(sl.start)} – ${hhmm(sl.end)}</small></span>`;
+}
+
+/* ---------- NOW панел + статус ---------- */
+function tick(){
+  const now=new Date();
+  document.getElementById('nowClock').textContent=now.toLocaleTimeString(LOCALE,{hour12:false});
+  const hl=document.getElementById('hourLen');
+  if(hl){const td=computeDay(now);
+    if(td.valid){const dH=td.slots[0].end-td.slots[0].start,nH=td.slots[12].end-td.slots[12].start;
+      hl.innerHTML=`<span><span class="d">${tr('len_day')}</span> <b>${durHM(dH)}</b></span><span><span class="n">${tr('len_night')}</span> <b>${durHM(nH)}</b></span>`;}
+    else hl.innerHTML='';}
+  const nowMs=+now;
+  pollNotifs(nowMs);
+  if(now.getMinutes()!==lastNotifMin){lastNotifMin=now.getMinutes();
+    firedKeys.forEach(k=>{const t=+(''+k).split('@')[1];if(t&&t<nowMs-600000)firedKeys.delete(k);});
+    buildNotifSchedule();}
+  const active=findActive(now);
+  const sb=document.getElementById('sbText'),sbS=document.getElementById('sbSym'),sbC=document.getElementById('sbCount');
+  if(!active){
+    document.getElementById('nowPlanet').textContent='—';
+    document.getElementById('nowHour').textContent=tr('nodatadate');
+    document.getElementById('nowRange').textContent='';
+    document.getElementById('nowGlyph').textContent='·';
+    document.getElementById('nowNext').textContent='—';
+    document.getElementById('nowDay').textContent=WD_FULL[now.getDay()]+' '+now.getDate()+' '+MONTHS[now.getMonth()];
+    sb.textContent=tr('nodata');sbS.textContent='·';sbC.textContent='';
+    return;
+  }
+  const sl=active.day.slots[active.idx],p=PL[sl.planet];
+  document.getElementById('nowDay').textContent=`${WD_FULL[active.day.date.getDay()]} ${active.day.date.getDate()} ${MONTHS[active.day.date.getMonth()]}`;
+  document.getElementById('nowPlanet').textContent=plName(sl.planet);
+  document.getElementById('nowHour').textContent=hourLong(sl.type,sl.idx);
+  document.getElementById('nowRange').textContent=`${hhmm(sl.start)} – ${hhmm(sl.end)}`;
+  const g=document.getElementById('nowGlyph');g.innerHTML=glyph(sl.planet);
+  document.getElementById('nowCard').style.setProperty('--accent',p.c);
+  g.style.setProperty('--accent',p.c);
+  document.querySelector('.now-glyph').style.color=p.c;
+  document.querySelector('.now-glyph').style.borderColor=p.c;
+  document.querySelector('.now-glyph').style.boxShadow='0 0 24px -4px '+p.c;
+  document.getElementById('nowPlanet').style.color=p.c;
+  const remain=sl.end-now;
+  document.getElementById('nowNext').textContent=fmtDur(remain);
+  // status bar
+  sbS.innerHTML=glyph(sl.planet);sbS.style.color=p.c;
+  sb.innerHTML=`<b>${plName(sl.planet)}</b> · ${hourShort(sl.type,sl.idx)}`;
+  sbC.textContent='⏳ '+fmtDur(remain);
+  // refresh highlight if we crossed boundary
+  if(window.__lastKey!==active.day.date.toDateString()+active.idx){
+    window.__lastKey=active.day.date.toDateString()+active.idx;
+    applyHighlights();
+  }
+}
+
+/* ---------- Локация ---------- */
+function setLocation(lat,lon,name,key){
+  state.lat=lat;state.lon=lon;state.name=name||state.name;state.locKey=(key===undefined?null:key);
+  cache.clear();sel=null;
+  document.getElementById('locName').textContent=locNameStr();
+  document.getElementById('locCoord').textContent=lat.toFixed(2)+', '+lon.toFixed(2);
+  document.getElementById('latIn').value=lat.toFixed(4);
+  document.getElementById('lonIn').value=lon.toFixed(4);
+  buildGrid();tick();
+}
+let toastT=null;
+function showToast(msg,err,ms){const el=document.getElementById('toast');el.innerHTML=msg;el.className='toast'+(err?' err':'');el.hidden=false;
+  clearTimeout(toastT);if(ms)toastT=setTimeout(()=>{el.hidden=true;},ms);}
+function detectGPS(){
+  const msg=document.getElementById('setMsg');
+  if(!navigator.geolocation){showToast(tr('gps_unsupported'),true,7000);return;}
+  showToast(tr('gps_locating'),false,0);
+  navigator.geolocation.getCurrentPosition(
+    pos=>{setLocation(pos.coords.latitude,pos.coords.longitude,'','mylocation');
+      showToast(tr('gps_done'),false,3500);
+      if(msg){msg.textContent=tr('gpsfromgps');msg.className='msg';}},
+    err=>{showToast(tr('gps_err'),true,9000);
+      if(msg){msg.textContent=tr('gpserr')+err.message;msg.className='msg err';}},
+    {enableHighAccuracy:true,timeout:9000,maximumAge:600000}
+  );
+}
+
+/* ---------- Инициализация ---------- */
+function initLegend(){
+  const order=[['sun',0],['moon',1],['mars',2],['mercury',3],['jupiter',4],['venus',5],['saturn',6]];
+  document.getElementById('legend').innerHTML=order.map(([k,wi])=>{const p=PL[k];
+    return `<div><span class="lg" style="color:${p.c}">${glyph(k)}</span> ${plName(k)} <span style="color:var(--faint);font-size:12px">· ${WD_SHORT[wi]}</span></div>`;}).join('');
+}
+function initCities(){
+  const sel=document.getElementById('citySel');
+  sel.innerHTML=CITIES.map((c,i)=>`<option value="${i}">${cityName(i)}</option>`).join('');
+  if(typeof state.locKey==='number')sel.value=state.locKey;
+  sel.onchange=()=>{const i=+sel.value,c=CITIES[i];setLocation(c[1],c[2],'',i);};
+}
+function applyLang(l){
+  lang=l;
+  MONTHS=lang==='bg'?MONTHS_BG:MONTHS_EN;
+  WD_SHORT=lang==='bg'?WD_SHORT_BG:WD_SHORT_EN;
+  WD_FULL=lang==='bg'?WD_FULL_BG:WD_FULL_EN;
+  LOCALE=lang==='bg'?'bg-BG':'en-GB';
+  document.documentElement.lang=lang;
+  try{localStorage.setItem('hora_lang',lang);}catch(e){}
+  document.querySelectorAll('[data-i18n]').forEach(el=>{const k=el.getAttribute('data-i18n');if(I18N[lang][k]!=null)el.textContent=I18N[lang][k];});
+  const fb=document.getElementById('langBtn');if(fb)fb.textContent=lang==='bg'?'🇧🇬':'🇬🇧';
+  initLegend();initCities();initNotifList();
+  document.getElementById('locName').textContent=locNameStr();
+  buildGrid();renderDetail();tick();
+}
+
+/* ---------- Известия ---------- */
+const NOTIF_ITEMS=[
+  {id:'sunrise',type:'event'},{id:'zenith',type:'event'},{id:'sunset',type:'event'},{id:'midnight',type:'event'},
+  {id:'sun',type:'planet'},{id:'moon',type:'planet'},{id:'mars',type:'planet'},{id:'mercury',type:'planet'},{id:'jupiter',type:'planet'},{id:'venus',type:'planet'},{id:'saturn',type:'planet'}
+];
+const EVT_SVG={sunrise:SVG_SUNRISE,zenith:SVG_ZENITH,sunset:SVG_SUNSET,midnight:SVG_MIDNIGHT};
+const PRE_OPTS=[0,5,10,15,20,30,45,60,90,120];
+let notif={};
+function defNotif(){const o={};NOTIF_ITEMS.forEach(it=>o[it.id]={on:false,pre:15,night:false});return o;}
+function loadNotif(){notif=defNotif();try{const s=JSON.parse(localStorage.getItem('hora_notif')||'{}');for(const k in s)if(notif[k])notif[k]=Object.assign(notif[k],s[k]);}catch(e){}}
+function saveNotif(){try{localStorage.setItem('hora_notif',JSON.stringify(notif));}catch(e){}}
+function notifLabel(it){return it.type==='event'?tr('ev_'+it.id):tr('ph_'+it.id);}
+function notifIcon(it){return it.type==='event'?EVT_SVG[it.id]:`<span style="color:${PL[it.id].c};font-size:15px;line-height:1">${glyph(it.id)}</span>`;}
+function initNotifList(){
+  const wrap=document.getElementById('notifList');if(!wrap)return;
+  wrap.innerHTML=NOTIF_ITEMS.map(it=>{
+    const s=notif[it.id];
+    const opts=PRE_OPTS.map(m=>`<option value="${m}" ${m===s.pre?'selected':''}>${m} ${tr('min')}</option>`).join('');
+    const night=it.type==='planet'
+      ?`<label class="nnight"><input type="checkbox" class="nnt" data-id="${it.id}" ${s.night?'checked':''}> ${tr('notif_night')}</label>`
+      :`<span class="nnight empty"></span>`;
+    return `<div class="nrow ${it.type==='event'?'evt-row':''} ${s.on?'':'off'}" data-row="${it.id}">
+      <label class="nname"><input type="checkbox" class="non" data-id="${it.id}" ${s.on?'checked':''}><span class="ic">${notifIcon(it)}</span>${notifLabel(it)}</label>
+      <select class="npre" data-id="${it.id}">${opts}</select>${night}</div>`;
+  }).join('');
+  wrap.querySelectorAll('.non').forEach(el=>el.onchange=e=>{const id=e.target.dataset.id;notif[id].on=e.target.checked;
+    document.querySelector(`.nrow[data-row="${id}"]`).classList.toggle('off',!e.target.checked);
+    if(e.target.checked&&('Notification'in window)&&Notification.permission!=='granted')requestNotifPerm(true);
+    saveNotif();buildNotifSchedule();});
+  wrap.querySelectorAll('.npre').forEach(el=>el.onchange=e=>{notif[e.target.dataset.id].pre=+e.target.value;saveNotif();buildNotifSchedule();});
+  wrap.querySelectorAll('.nnt').forEach(el=>el.onchange=e=>{notif[e.target.dataset.id].night=e.target.checked;saveNotif();buildNotifSchedule();});
+}
+function requestNotifPerm(silent){
+  const msg=document.getElementById('notifMsg');
+  if(!('Notification'in window)){if(msg){msg.textContent=tr('notif_denied');msg.className='msg err';}return;}
+  if(Notification.permission==='granted'){if(msg&&!silent){msg.textContent=tr('notif_ok');msg.className='msg';}return;}
+  if(Notification.permission==='denied'){if(msg){msg.textContent=tr('notif_denied');msg.className='msg err';}return;}
+  Notification.requestPermission().then(p=>{
+    if(p==='granted'){if(msg){msg.textContent=tr('notif_ok');msg.className='msg';}buildNotifSchedule();}
+    else if(msg){msg.textContent=tr('notif_need');msg.className='msg err';}
+  });
+}
+function showNotif(title,options){
+  if(!('Notification'in window)||Notification.permission!=='granted')return;
+  if(navigator.serviceWorker&&navigator.serviceWorker.ready){
+    navigator.serviceWorker.ready
+      .then(reg=>reg.showNotification(title,options))
+      .catch(()=>{try{new Notification(title,options);}catch(e){}});
+  }else{try{new Notification(title,options);}catch(e){}}
+}
+function testNotif(){
+  const msg=document.getElementById('notifMsg');
+  if(!('Notification'in window)){if(msg){msg.textContent=tr('notif_denied');msg.className='msg err';}return;}
+  if(Notification.permission!=='granted'){requestNotifPerm();return;}
+  showNotif('HORA ☆',{body:tr('notif_sent'),icon:'n-star.png',badge:'b-star.png',tag:'hora-test',renotify:true,vibrate:[120,60,120]});
+  if(navigator.vibrate)try{navigator.vibrate([120,60,120]);}catch(e){}
+  if(msg){msg.textContent=tr('notif_sent');msg.className='msg';}
+}
+let notifQueue=[];const firedKeys=new Set();const HORIZON=40*3600*1000;
+function buildNotifSchedule(){
+  notifQueue=[];
+  if(!('Notification'in window))return;
+  const now=new Date(),nowMs=+now,end=nowMs+HORIZON,raw=[];
+  for(let off=0;off<=2;off++){
+    const day=computeDay(addDays(now,off));if(!day.valid)continue;
+    for(const it of NOTIF_ITEMS){
+      const s=notif[it.id];if(!s||!s.on)continue;
+      const pre=(s.pre|0)*60000;let times=[];
+      if(it.type==='event'){
+        if(it.id==='sunrise')times=[+day.sunrise];
+        else if(it.id==='zenith')times=[+day.slots[6].start];
+        else if(it.id==='sunset')times=[+day.sunset];
+        else if(it.id==='midnight')times=[+day.slots[18].start];
+      }else{
+        day.slots.forEach((sl,i)=>{if(sl.planet===it.id&&(i<12||s.night))times.push(+sl.start);});
+      }
+      for(const tm of times){const fire=tm-pre;if(fire>nowMs-2000&&fire<end)raw.push({fire,event:tm,id:it.id,label:notifLabel(it)});}
+    }
+  }
+  raw.sort((a,b)=>a.fire-b.fire);
+  notifQueue=raw;
+}
+function fireNotif(e){
+  if(!('Notification'in window)||Notification.permission!=='granted')return;
+  const lead=Math.round((e.event-e.fire)/60000);
+  let body=e.label+' '+tr('starts');
+  body+=lead>0?' — '+tr('in_min')+' '+lead+' '+tr('min'):' — '+tr('now_word');
+  showNotif('HORA ☆',{body,icon:'n-'+e.id+'.png',badge:'b-'+e.id+'.png',tag:'hora-'+e.id+'-'+e.fire,renotify:true,vibrate:[120,60,120]});
+  if(navigator.vibrate)try{navigator.vibrate([120,60,120]);}catch(e){}
+}
+function pollNotifs(nowMs){
+  for(let i=0;i<notifQueue.length;){
+    const e=notifQueue[i];
+    if(e.fire>nowMs)break;
+    const key=e.id+'@'+e.fire;
+    if(!firedKeys.has(key)&&nowMs-e.fire<90000){firedKeys.add(key);fireNotif(e);}
+    notifQueue.splice(i,1);
+  }
+}
+let lastNotifMin=-1;
+
+document.getElementById('grid').addEventListener('click',e=>{
+  const cell=e.target.closest('.cell');if(!cell||!cell.dataset.c)return;
+  sel={dayIdx:+cell.dataset.c,slotIdx:+cell.dataset.r};
+  applyHighlights();renderDetail();
+});
+document.addEventListener('click',()=>{const t=document.getElementById('toast');if(t&&!t.hidden)t.hidden=true;},true);
+document.getElementById('prevW').onclick=()=>{state.weekRef=addDays(sundayOf(state.weekRef),-7);sel=null;buildGrid();};
+document.getElementById('nextW').onclick=()=>{state.weekRef=addDays(sundayOf(state.weekRef),7);sel=null;buildGrid();};
+document.getElementById('todayBtn').onclick=()=>{state.weekRef=new Date();sel=null;buildGrid();};
+document.getElementById('applyBtn').onclick=()=>{
+  const la=parseFloat(document.getElementById('latIn').value),lo=parseFloat(document.getElementById('lonIn').value);
+  const msg=document.getElementById('setMsg');
+  if(isNaN(la)||isNaN(lo)||la<-90||la>90||lo<-180||lo>180){msg.textContent=tr('invalidcoord');msg.className='msg err';return;}
+  setLocation(la,lo,'','manual');msg.textContent=tr('applied');msg.className='msg';
+};
+document.getElementById('gpsBtn').onclick=detectGPS;
+document.getElementById('gps2Btn').onclick=detectGPS;
+document.getElementById('langBtn').onclick=()=>applyLang(lang==='bg'?'en':'bg');
+document.getElementById('notifEnable').onclick=()=>requestNotifPerm();
+document.getElementById('notifTest').onclick=testNotif;
+
+loadNotif();
+setLocation(state.lat,state.lon,'София',0);
+applyLang(lang);
+buildNotifSchedule();
+setInterval(tick,1000);
+// автоматичен опит за GPS при стартиране
+if(navigator.geolocation){
+  navigator.geolocation.getCurrentPosition(
+    pos=>setLocation(pos.coords.latitude,pos.coords.longitude,'','mylocation'),
+    ()=>{}, {timeout:7000,maximumAge:600000}
+  );
+}
+</script>
+<script>if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});}</script>
+</body>
+</html>
